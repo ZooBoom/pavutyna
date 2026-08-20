@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Павутина нотаток</title>
+<style>
+  :root{
+    --bg:#12121a;
+    --bg-dot:#22222e;
+    --thread:#8a93a6;
+    --thread-glow:rgba(200,210,255,0.15);
+    --panel:#1a1a24;
+    --panel-border:#2c2c3a;
+    --ink:#e9e9f0;
+    --ink-dim:#9a9ab0;
+    --accent:#e0b04e;
+    --accent2:#5ec8c0;
+    --accent3:#d97a9c;
+    --accent4:#7a9ee0;
+    --danger:#d9694f;
+    font-family: 'Fraunces', Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    background:
+      radial-gradient(circle, var(--bg-dot) 1px, transparent 1px) 0 0/28px 28px,
+      var(--bg);
+    color:var(--ink);
+    overflow:hidden;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  @font-face {
+    font-family: 'Fraunces';
+    src: local('Georgia');
+  }
+
+  #topbar{
+    position:fixed; top:0; left:0; right:0; z-index:50;
+    display:flex; align-items:center; gap:10px;
+    padding:12px 18px;
+    background:linear-gradient(to bottom, rgba(18,18,26,0.97), rgba(18,18,26,0.85));
+    border-bottom:1px solid var(--panel-border);
+    backdrop-filter: blur(6px);
+    flex-wrap:wrap;
+  }
+  .brand{
+    font-family:'Fraunces', Georgia, serif;
+    font-size:17px; letter-spacing:0.02em; color:var(--ink);
+    margin-right:8px; white-space:nowrap;
+    display:flex; align-items:center; gap:8px;
+  }
+  .brand svg{ width:20px; height:20px; opacity:0.8; }
+
+  button.tbtn{
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    color:var(--ink);
+    padding:8px 14px;
+    border-radius:8px;
+    font-size:13px;
+    cursor:pointer;
+    display:flex; align-items:center; gap:6px;
+    transition: all 0.15s ease;
+    font-family:inherit;
+  }
+  button.tbtn:hover{ border-color:var(--accent); background:#22222e; }
+  button.tbtn.active{ border-color:var(--accent2); color:var(--accent2); background:#17262a; }
+  button.tbtn:focus-visible, .colorswatch:focus-visible{ outline:2px solid var(--accent2); outline-offset:2px; }
+
+  .swatches{ display:flex; gap:6px; align-items:center; padding:0 4px; border-left:1px solid var(--panel-border); margin-left:2px; }
+  .colorswatch{
+    width:20px; height:20px; border-radius:50%;
+    border:2px solid transparent; cursor:pointer;
+  }
+  .colorswatch.selected{ border-color:#fff; }
+
+  .spacer{ flex:1; }
+  .hint{
+    font-size:12px; color:var(--ink-dim);
+    padding:6px 10px;
+  }
+
+  #canvasWrap{
+    position:absolute; top:0; left:0; right:0; bottom:0;
+    overflow:auto;
+  }
+  #canvas{
+    position:relative;
+    width:3600px; height:2400px;
+  }
+  svg#lines{
+    position:absolute; top:0; left:0; pointer-events:none;
+    width:3600px; height:2400px;
+    overflow:visible;
+  }
+  .thread{
+    stroke:var(--thread);
+    stroke-width:1.6;
+    fill:none;
+    opacity:0.55;
+  }
+  .thread.temp{ stroke:var(--accent2); stroke-dasharray:5 5; opacity:0.8; }
+
+  .node{
+    position:absolute;
+    min-width:150px; max-width:280px;
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    border-left:4px solid var(--accent);
+    border-radius:10px;
+    padding:12px 14px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.35);
+    cursor:grab;
+    user-select:none;
+  }
+  .node.dragging{ cursor:grabbing; box-shadow:0 12px 30px rgba(0,0,0,0.5); z-index:10; }
+  .node.center{
+    border-left-width:5px;
+    font-weight:600;
+    background:#20202c;
+  }
+  .node .txt{
+    font-size:14px;
+    line-height:1.45;
+    color:var(--ink);
+    outline:none;
+    white-space:pre-wrap;
+    word-break:break-word;
+    cursor:text;
+  }
+  .node .txt:empty:before{
+    content: attr(data-placeholder);
+    color:var(--ink-dim);
+  }
+  .node .nodebar{
+    display:flex; justify-content:flex-end; gap:6px;
+    margin-top:8px; opacity:0; transition:opacity 0.15s ease;
+  }
+  .node:hover .nodebar{ opacity:1; }
+  .node .nbtn{
+    width:22px; height:22px; border-radius:6px;
+    display:flex; align-items:center; justify-content:center;
+    background:transparent; border:1px solid var(--panel-border);
+    color:var(--ink-dim); cursor:pointer; font-size:12px;
+  }
+  .node .nbtn:hover{ color:var(--ink); border-color:var(--ink-dim); }
+  .node.connect-source{ outline:2px solid var(--accent2); outline-offset:2px; }
+  .node.connect-target-hover{ outline:2px dashed var(--accent2); outline-offset:2px; }
+
+  #emptyState{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    text-align:center; color:var(--ink-dim); pointer-events:none;
+    width:340px;
+  }
+  #emptyState svg{ width:64px; height:64px; opacity:0.35; margin-bottom:14px; }
+  #emptyState h2{ font-family:'Fraunces', Georgia, serif; color:var(--ink); font-weight:500; font-size:19px; margin:0 0 6px; }
+  #emptyState p{ font-size:13px; line-height:1.6; margin:0; }
+
+  #zoomctrl{
+    position:fixed; bottom:18px; right:18px; z-index:50;
+    display:flex; gap:6px; background:var(--panel); border:1px solid var(--panel-border);
+    border-radius:10px; padding:6px;
+  }
+  #zoomctrl button{
+    width:30px; height:30px; border-radius:7px; border:none; background:transparent;
+    color:var(--ink); font-size:15px; cursor:pointer;
+  }
+  #zoomctrl button:hover{ background:#26263400; color:var(--accent2); }
+  #zoomlabel{ font-size:12px; color:var(--ink-dim); display:flex; align-items:center; padding:0 6px; min-width:42px; justify-content:center;}
+
+  .toast{
+    position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+    background:#20202c; border:1px solid var(--panel-border); color:var(--ink);
+    padding:9px 16px; border-radius:8px; font-size:13px; z-index:100;
+    opacity:0; pointer-events:none; transition:opacity 0.25s ease;
+  }
+  .toast.show{ opacity:1; }
+
+  input[type=file]{ display:none; }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="2.3"/><circle cx="4" cy="5" r="1.6"/><circle cx="20" cy="5" r="1.6"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="19" r="1.6"/><line x1="12" y1="12" x2="4" y2="5"/><line x1="12" y1="12" x2="20" y2="5"/><line x1="12" y1="12" x2="4" y2="19"/><line x1="12" y1="12" x2="20" y2="19"/></svg>
+    Павутина нотаток
+  </div>
+
+  <button class="tbtn" id="addNodeBtn">+ Нотатка</button>
+  <button class="tbtn" id="addCenterBtn">+ Головний вузол</button>
+  <button class="tbtn" id="connectBtn">🧵 З'єднати</button>
+
+  <div class="swatches" id="swatches">
+    <div class="colorswatch selected" style="background:#e0b04e" data-color="#e0b04e"></div>
+    <div class="colorswatch" style="background:#5ec8c0" data-color="#5ec8c0"></div>
+    <div class="colorswatch" style="background:#d97a9c" data-color="#d97a9c"></div>
+    <div class="colorswatch" style="background:#7a9ee0" data-color="#7a9ee0"></div>
+    <div class="colorswatch" style="background:#9bd96f" data-color="#9bd96f"></div>
+  </div>
+
+  <div class="spacer"></div>
+
+  <span class="hint" id="modeHint"></span>
+
+  <button class="tbtn" id="exportBtn">⭳ Зберегти</button>
+  <button class="tbtn" id="importBtn">⭱ Завантажити</button>
+  <button class="tbtn" id="clearBtn">✕ Очистити</button>
+  <input type="file" id="fileInput" accept="application/json">
+</div>
+
+<div id="canvasWrap">
+  <div id="canvas">
+    <svg id="lines"></svg>
+    <div id="emptyState">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="2.3"/><circle cx="4" cy="5" r="1.6"/><circle cx="20" cy="5" r="1.6"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="19" r="1.6"/><line x1="12" y1="12" x2="4" y2="5"/><line x1="12" y1="12" x2="20" y2="5"/><line x1="12" y1="12" x2="4" y2="19"/><line x1="12" y1="12" x2="20" y2="19"/></svg>
+      <h2>Порожня павутина</h2>
+      <p>Натисніть «+ Нотатка», щоб додати картку, вставте туди свій текст, тоді перетягніть картки й з'єднайте їх ниткою «🧵 З'єднати».</p>
+    </div>
+  </div>
+</div>
+
+<div id="zoomctrl">
+  <button id="zoomOut">–</button>
+  <div id="zoomlabel">100%</div>
+  <button id="zoomIn">+</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('canvas');
+  const canvasWrap = document.getElementById('canvasWrap');
+  const linesSvg = document.getElementById('lines');
+  const emptyState = document.getElementById('emptyState');
+  const modeHint = document.getElementById('modeHint');
+  const toastEl = document.getElementById('toast');
+
+  let nodes = {};      // id -> {id,x,y,text,color,center}
+  let edges = [];       // {a,b}
+  let nextId = 1;
+  let selectedColor = '#e0b04e';
+  let connectMode = false;
+  let connectSource = null;
+  let zoom = 1;
+
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(()=>toastEl.classList.remove('show'), 1600);
+  }
+
+  function updateEmptyState(){
+    emptyState.style.display = Object.keys(nodes).length ? 'none' : 'block';
+  }
+
+  function makeId(){ return 'n' + (nextId++); }
+
+  function createNode(opts){
+    const id = opts.id || makeId();
+    const node = {
+      id,
+      x: opts.x != null ? opts.x : (1600 + Math.random()*200-100),
+      y: opts.y != null ? opts.y : (1100 + Math.random()*200-100),
+      text: opts.text || '',
+      color: opts.color || selectedColor,
+      center: !!opts.center
+    };
+    nodes[id] = node;
+    renderNode(node);
+    updateEmptyState();
+    return node;
+  }
+
+  function renderNode(node){
+    let el = document.getElementById(node.id);
+    if(!el){
+      el = document.createElement('div');
+      el.className = 'node' + (node.center ? ' center' : '');
+      el.id = node.id;
+      el.innerHTML = `
+        <div class="txt" contenteditable="true" data-placeholder="Вставте або введіть текст…"></div>
+        <div class="nodebar">
+          <div class="nbtn" data-act="dup" title="Дублювати">⧉</div>
+          <div class="nbtn" data-act="del" title="Видалити">✕</div>
+        </div>
+      `;
+      canvas.appendChild(el);
+      wireNode(el, node);
+    }
+    el.style.left = node.x + 'px';
+    el.style.top = node.y + 'px';
+    el.style.borderLeftColor = node.color;
+    const txt = el.querySelector('.txt');
+    if(txt.innerText !== node.text) txt.innerText = node.text;
+  }
+
+  function wireNode(el, node){
+    const txt = el.querySelector('.txt');
+    txt.addEventListener('input', ()=>{ node.text = txt.innerText; });
+    txt.addEventListener('paste', (e)=>{
+      e.preventDefault();
+      const t = (e.clipboardData || window.clipboardData).getData('text/plain');
+      document.execCommand('insertText', false, t);
+    });
+    txt.addEventListener('mousedown', e=> e.stopPropagation());
+
+    el.querySelector('[data-act="del"]').addEventListener('click', (e)=>{
+      e.stopPropagation();
+      deleteNode(node.id);
+    });
+    el.querySelector('[data-act="dup"]').addEventListener('click', (e)=>{
+      e.stopPropagation();
+      createNode({x: node.x+30, y: node.y+30, text: node.text, color: node.color});
+      drawLines();
+    });
+
+    el.addEventListener('mousedown', (e)=>{
+      if(e.target.closest('.nbtn')) return;
+      if(connectMode){
+        handleConnectClick(node.id, el);
+        return;
+      }
+      startDrag(e, el, node);
+    });
+
+    el.addEventListener('mouseenter', ()=>{
+      if(connectMode && connectSource && connectSource !== node.id){
+        el.classList.add('connect-target-hover');
+      }
+    });
+    el.addEventListener('mouseleave', ()=> el.classList.remove('connect-target-hover'));
+  }
+
+  function startDrag(e, el, node){
+    e.preventDefault();
+    el.classList.add('dragging');
+    const startX = e.clientX, startY = e.clientY;
+    const origX = node.x, origY = node.y;
+
+    function onMove(ev){
+      const dx = (ev.clientX - startX) / zoom;
+      const dy = (ev.clientY - startY) / zoom;
+      node.x = origX + dx;
+      node.y = origY + dy;
+      el.style.left = node.x + 'px';
+      el.style.top = node.y + 'px';
+      drawLines();
+    }
+    function onUp(){
+      el.classList.remove('dragging');
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    }
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
+
+  function deleteNode(id){
+    delete nodes[id];
+    const el = document.getElementById(id);
+    if(el) el.remove();
+    edges = edges.filter(ed => ed.a !== id && ed.b !== id);
+    if(connectSource === id){ connectSource = null; }
+    drawLines();
+    updateEmptyState();
+  }
+
+  function handleConnectClick(id, el){
+    if(!connectSource){
+      connectSource = id;
+      el.classList.add('connect-source');
+      modeHint.textContent = 'Оберіть другу картку, щоб з\'єднати ниткою…';
+    } else if(connectSource === id){
+      document.getElementById(connectSource).classList.remove('connect-source');
+      connectSource = null;
+      modeHint.textContent = 'Режим з\'єднання: оберіть першу картку';
+    } else {
+      const exists = edges.some(ed => (ed.a===connectSource&&ed.b===id) || (ed.a===id&&ed.b===connectSource));
+      if(!exists) edges.push({a: connectSource, b: id});
+      document.getElementById(connectSource).classList.remove('connect-source');
+      connectSource = null;
+      modeHint.textContent = 'Режим з\'єднання: оберіть першу картку';
+      drawLines();
+    }
+  }
+
+  function nodeCenter(node){
+    const el = document.getElementById(node.id);
+    if(!el) return {x: node.x, y: node.y};
+    return { x: node.x + el.offsetWidth/2, y: node.y + el.offsetHeight/2 };
+  }
+
+  function drawLines(){
+    linesSvg.innerHTML = '';
+    edges.forEach(ed=>{
+      const a = nodes[ed.a], b = nodes[ed.b];
+      if(!a || !b) return;
+      const pa = nodeCenter(a), pb = nodeCenter(b);
+      const mx = (pa.x+pb.x)/2, my = (pa.y+pb.y)/2 - 30;
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d', `M ${pa.x} ${pa.y} Q ${mx} ${my} ${pb.x} ${pb.y}`);
+      path.setAttribute('class','thread');
+      linesSvg.appendChild(path);
+    });
+  }
+
+  // Toolbar wiring
+  document.getElementById('addNodeBtn').addEventListener('click', ()=>{
+    const wrapRect = canvasWrap.getBoundingClientRect();
+    const scrollX = canvasWrap.scrollLeft, scrollY = canvasWrap.scrollTop;
+    const x = (scrollX + wrapRect.width/2 - 100)/zoom + (Math.random()*80-40);
+    const y = (scrollY + wrapRect.height/2 - 30)/zoom + (Math.random()*80-40);
+    const n = createNode({x, y});
+    setTimeout(()=>{
+      const el = document.getElementById(n.id);
+      el.querySelector('.txt').focus();
+    }, 30);
+  });
+
+  document.getElementById('addCenterBtn').addEventListener('click', ()=>{
+    const wrapRect = canvasWrap.getBoundingClientRect();
+    const scrollX = canvasWrap.scrollLeft, scrollY = canvasWrap.scrollTop;
+    const x = (scrollX + wrapRect.width/2 - 90)/zoom;
+    const y = (scrollY + wrapRect.height/2 - 20)/zoom;
+    const n = createNode({x, y, center:true, color:'#e0b04e'});
+    setTimeout(()=>{
+      const el = document.getElementById(n.id);
+      el.querySelector('.txt').focus();
+    }, 30);
+  });
+
+  const connectBtn = document.getElementById('connectBtn');
+  connectBtn.addEventListener('click', ()=>{
+    connectMode = !connectMode;
+    connectBtn.classList.toggle('active', connectMode);
+    if(connectMode){
+      modeHint.textContent = 'Режим з\'єднання: оберіть першу картку';
+    } else {
+      modeHint.textContent = '';
+      if(connectSource){
+        const el = document.getElementById(connectSource);
+        if(el) el.classList.remove('connect-source');
+        connectSource = null;
+      }
+    }
+  });
+
+  document.querySelectorAll('.colorswatch').forEach(sw=>{
+    sw.addEventListener('click', ()=>{
+      document.querySelectorAll('.colorswatch').forEach(s=>s.classList.remove('selected'));
+      sw.classList.add('selected');
+      selectedColor = sw.dataset.color;
+    });
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', ()=>{
+    if(!Object.keys(nodes).length) return;
+    if(confirm('Очистити всю павутину? Це не можна скасувати.')){
+      Object.keys(nodes).forEach(id=>{
+        const el = document.getElementById(id);
+        if(el) el.remove();
+      });
+      nodes = {}; edges = [];
+      drawLines();
+      updateEmptyState();
+    }
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', ()=>{
+    const data = { nodes: Object.values(nodes), edges };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'pavutyna.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Збережено як pavutyna.json');
+  });
+
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('importBtn').addEventListener('click', ()=> fileInput.click());
+  fileInput.addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      try{
+        const data = JSON.parse(ev.target.result);
+        Object.keys(nodes).forEach(id=>{
+          const el = document.getElementById(id);
+          if(el) el.remove();
+        });
+        nodes = {}; edges = [];
+        let maxId = 0;
+        (data.nodes||[]).forEach(n=>{
+          nodes[n.id] = n;
+          renderNode(n);
+          const num = parseInt((n.id||'').replace('n',''),10);
+          if(!isNaN(num)) maxId = Math.max(maxId, num);
+        });
+        nextId = maxId + 1;
+        edges = data.edges || [];
+        drawLines();
+        updateEmptyState();
+        toast('Завантажено');
+      }catch(err){
+        toast('Помилка: невірний файл');
+      }
+      fileInput.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  // zoom
+  const zoomLabel = document.getElementById('zoomlabel');
+  function applyZoom(){
+    canvas.style.transform = `scale(${zoom})`;
+    canvas.style.transformOrigin = '0 0';
+    zoomLabel.textContent = Math.round(zoom*100) + '%';
+  }
+  document.getElementById('zoomIn').addEventListener('click', ()=>{ zoom = Math.min(2, zoom+0.1); applyZoom(); });
+  document.getElementById('zoomOut').addEventListener('click', ()=>{ zoom = Math.max(0.4, zoom-0.1); applyZoom(); });
+
+  // keep lines synced on scroll/resize
+  window.addEventListener('resize', drawLines);
+  canvasWrap.addEventListener('scroll', ()=>{});
+
+  // start view scrolled to a reasonable center
+  window.addEventListener('load', ()=>{
+    canvasWrap.scrollLeft = 1200;
+    canvasWrap.scrollTop = 800;
+  });
+
+  updateEmptyState();
+})();
+</script>
+</body>
+</html>
