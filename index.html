@@ -3,13 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Павутина нотаток</title>
+<title>ZASADA — Павутина нотаток</title>
 <style>
   :root{
     --bg:#12121a;
     --bg-dot:#22222e;
     --thread:#8a93a6;
-    --thread-glow:rgba(200,210,255,0.15);
     --panel:#1a1a24;
     --panel-border:#2c2c3a;
     --ink:#e9e9f0;
@@ -19,7 +18,6 @@
     --accent3:#d97a9c;
     --accent4:#7a9ee0;
     --danger:#d9694f;
-    font-family: 'Fraunces', Georgia, serif;
   }
   * { box-sizing: border-box; }
   html,body{
@@ -31,61 +29,76 @@
     overflow:hidden;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
-  @font-face {
-    font-family: 'Fraunces';
-    src: local('Georgia');
-  }
 
   #topbar{
     position:fixed; top:0; left:0; right:0; z-index:50;
-    display:flex; align-items:center; gap:10px;
-    padding:12px 18px;
+    display:flex; align-items:center; gap:8px;
+    padding:10px 16px;
     background:linear-gradient(to bottom, rgba(18,18,26,0.97), rgba(18,18,26,0.85));
     border-bottom:1px solid var(--panel-border);
     backdrop-filter: blur(6px);
     flex-wrap:wrap;
   }
+
   .brand{
-    font-family:'Fraunces', Georgia, serif;
-    font-size:17px; letter-spacing:0.02em; color:var(--ink);
-    margin-right:8px; white-space:nowrap;
-    display:flex; align-items:center; gap:8px;
+    display:flex; align-items:center; gap:9px;
+    margin-right:10px; padding-right:12px;
+    border-right:1px solid var(--panel-border);
   }
-  .brand svg{ width:20px; height:20px; opacity:0.8; }
+  .logo-mark{
+    width:28px; height:28px; border-radius:8px; flex-shrink:0;
+    background:linear-gradient(135deg, var(--accent), var(--accent3));
+    display:flex; align-items:center; justify-content:center; color:#14141c;
+  }
+  .logo-mark svg{ width:16px; height:16px; }
+  .logo-text{ display:flex; flex-direction:column; line-height:1.05; }
+  .logo-word{ font-family: Georgia, 'Times New Roman', serif; font-size:15px; font-weight:700; letter-spacing:0.14em; color:var(--ink); }
+  .logo-sub{ font-size:8.5px; letter-spacing:0.06em; color:var(--ink-dim); text-transform:uppercase; margin-top:1px; }
 
   button.tbtn{
     background:var(--panel);
     border:1px solid var(--panel-border);
     color:var(--ink);
-    padding:8px 14px;
+    padding:8px 12px;
     border-radius:8px;
     font-size:13px;
     cursor:pointer;
     display:flex; align-items:center; gap:6px;
     transition: all 0.15s ease;
     font-family:inherit;
+    white-space:nowrap;
   }
   button.tbtn:hover{ border-color:var(--accent); background:#22222e; }
   button.tbtn.active{ border-color:var(--accent2); color:var(--accent2); background:#17262a; }
+  button.tbtn:disabled{ opacity:0.35; cursor:default; }
+  button.tbtn:disabled:hover{ border-color:var(--panel-border); background:var(--panel); }
   button.tbtn:focus-visible, .colorswatch:focus-visible{ outline:2px solid var(--accent2); outline-offset:2px; }
+  button.tbtn.fmt{ padding:8px 11px; font-size:12px; }
 
-  .swatches{ display:flex; gap:6px; align-items:center; padding:0 4px; border-left:1px solid var(--panel-border); margin-left:2px; }
+  .group-sep{ width:1px; align-self:stretch; background:var(--panel-border); margin:2px 2px; }
+
+  .swatches{ display:flex; gap:6px; align-items:center; padding:0 6px; }
   .colorswatch{
-    width:20px; height:20px; border-radius:50%;
+    width:19px; height:19px; border-radius:50%;
     border:2px solid transparent; cursor:pointer;
   }
   .colorswatch.selected{ border-color:#fff; }
 
-  .spacer{ flex:1; }
-  .hint{
-    font-size:12px; color:var(--ink-dim);
-    padding:6px 10px;
+  .searchbox{
+    background:var(--panel); border:1px solid var(--panel-border); color:var(--ink);
+    padding:7px 10px; border-radius:8px; font-size:13px; width:150px; font-family:inherit;
   }
+  .searchbox:focus{ outline:none; border-color:var(--accent2); }
+
+  .spacer{ flex:1; }
+  .hint{ font-size:12px; color:var(--ink-dim); padding:6px 8px; white-space:nowrap; }
 
   #canvasWrap{
     position:absolute; top:0; left:0; right:0; bottom:0;
     overflow:auto;
+    cursor:grab;
   }
+  #canvasWrap.panning{ cursor:grabbing; }
   #canvas{
     position:relative;
     width:3600px; height:2400px;
@@ -95,16 +108,23 @@
     width:3600px; height:2400px;
     overflow:visible;
   }
-  .thread{
-    stroke:var(--thread);
-    stroke-width:1.6;
-    fill:none;
-    opacity:0.55;
+  .thread{ stroke:var(--thread); stroke-width:1.6; fill:none; opacity:0.55; }
+  .thread.hovered{ stroke:var(--danger); opacity:0.9; }
+  .thread-hit{ stroke:transparent; stroke-width:14; fill:none; pointer-events:stroke; cursor:pointer; }
+  .thread-label-bg{ fill:#1a1a24; stroke:var(--panel-border); stroke-width:1; }
+  .thread-label{ fill:var(--ink-dim); font-size:10.5px; font-family:'Inter',sans-serif; }
+
+  .group-box{
+    position:absolute; border:1.5px dashed; border-radius:16px;
+    background:rgba(255,255,255,0.02); pointer-events:none; z-index:0;
   }
-  .thread.temp{ stroke:var(--accent2); stroke-dasharray:5 5; opacity:0.8; }
+  .group-label{
+    position:absolute; top:3px; left:14px; font-size:10px; letter-spacing:0.08em;
+    text-transform:uppercase; opacity:0.85;
+  }
 
   .node{
-    position:absolute;
+    position:absolute; z-index:1;
     min-width:150px; max-width:280px;
     background:var(--panel);
     border:1px solid var(--panel-border);
@@ -116,28 +136,18 @@
     user-select:none;
   }
   .node.dragging{ cursor:grabbing; box-shadow:0 12px 30px rgba(0,0,0,0.5); z-index:10; }
-  .node.center{
-    border-left-width:5px;
-    font-weight:600;
-    background:#20202c;
-  }
+  .node.center{ border-left-width:5px; font-weight:600; background:#20202c; }
+  .node.selected{ outline:2px solid var(--accent2); outline-offset:2px; }
+  .node.search-hit{ box-shadow:0 0 0 3px var(--accent), 0 6px 18px rgba(0,0,0,0.35); }
   .node .txt{
-    font-size:14px;
-    line-height:1.45;
-    color:var(--ink);
-    outline:none;
-    white-space:pre-wrap;
-    word-break:break-word;
-    cursor:text;
+    font-size:14px; line-height:1.45; color:var(--ink); outline:none;
+    white-space:pre-wrap; word-break:break-word; cursor:text;
   }
-  .node .txt:empty:before{
-    content: attr(data-placeholder);
-    color:var(--ink-dim);
-  }
-  .node .nodebar{
-    display:flex; justify-content:flex-end; gap:6px;
-    margin-top:8px; opacity:0; transition:opacity 0.15s ease;
-  }
+  .node .txt:empty:before{ content: attr(data-placeholder); color:var(--ink-dim); }
+  .node .txt b, .node .txt strong{ color:#fff; }
+  .node .txt ul{ margin:4px 0 4px 18px; padding:0; }
+  .node .txt li{ margin:2px 0; }
+  .node .nodebar{ display:flex; justify-content:flex-end; gap:6px; margin-top:8px; opacity:0; transition:opacity 0.15s ease; }
   .node:hover .nodebar{ opacity:1; }
   .node .nbtn{
     width:22px; height:22px; border-radius:6px;
@@ -151,27 +161,30 @@
 
   #emptyState{
     position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
-    text-align:center; color:var(--ink-dim); pointer-events:none;
-    width:340px;
+    text-align:center; color:var(--ink-dim); pointer-events:none; width:360px;
   }
-  #emptyState svg{ width:64px; height:64px; opacity:0.35; margin-bottom:14px; }
-  #emptyState h2{ font-family:'Fraunces', Georgia, serif; color:var(--ink); font-weight:500; font-size:19px; margin:0 0 6px; }
-  #emptyState p{ font-size:13px; line-height:1.6; margin:0; }
+  #emptyState svg{ width:60px; height:60px; opacity:0.3; margin-bottom:14px; }
+  #emptyState h2{ font-family: Georgia, serif; color:var(--ink); font-weight:500; font-size:19px; margin:0 0 6px; }
+  #emptyState p{ font-size:13px; line-height:1.65; margin:0; }
 
   #zoomctrl{
     position:fixed; bottom:18px; right:18px; z-index:50;
     display:flex; gap:6px; background:var(--panel); border:1px solid var(--panel-border);
     border-radius:10px; padding:6px;
   }
-  #zoomctrl button{
-    width:30px; height:30px; border-radius:7px; border:none; background:transparent;
-    color:var(--ink); font-size:15px; cursor:pointer;
-  }
-  #zoomctrl button:hover{ background:#26263400; color:var(--accent2); }
+  #zoomctrl button{ width:30px; height:30px; border-radius:7px; border:none; background:transparent; color:var(--ink); font-size:15px; cursor:pointer; }
+  #zoomctrl button:hover{ color:var(--accent2); }
   #zoomlabel{ font-size:12px; color:var(--ink-dim); display:flex; align-items:center; padding:0 6px; min-width:42px; justify-content:center;}
 
+  #minimap{
+    position:fixed; bottom:18px; left:18px; z-index:50;
+    background:var(--panel); border:1px solid var(--panel-border);
+    border-radius:10px; padding:6px; cursor:pointer;
+  }
+  #minimapCanvas{ display:block; border-radius:6px; background:#0d0d13; }
+
   .toast{
-    position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+    position:fixed; bottom:70px; left:50%; transform:translateX(-50%);
     background:#20202c; border:1px solid var(--panel-border); color:var(--ink);
     padding:9px 16px; border-radius:8px; font-size:13px; z-index:100;
     opacity:0; pointer-events:none; transition:opacity 0.25s ease;
@@ -185,13 +198,27 @@
 
 <div id="topbar">
   <div class="brand">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="2.3"/><circle cx="4" cy="5" r="1.6"/><circle cx="20" cy="5" r="1.6"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="19" r="1.6"/><line x1="12" y1="12" x2="4" y2="5"/><line x1="12" y1="12" x2="20" y2="5"/><line x1="12" y1="12" x2="4" y2="19"/><line x1="12" y1="12" x2="20" y2="19"/></svg>
-    Павутина нотаток
+    <span class="logo-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="2.1"/><circle cx="4" cy="5" r="1.5"/><circle cx="20" cy="5" r="1.5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="19" r="1.5"/><line x1="12" y1="12" x2="4" y2="5"/><line x1="12" y1="12" x2="20" y2="5"/><line x1="12" y1="12" x2="4" y2="19"/><line x1="12" y1="12" x2="20" y2="19"/></svg>
+    </span>
+    <span class="logo-text">
+      <span class="logo-word">ZASADA</span>
+      <span class="logo-sub">Павутина нотаток</span>
+    </span>
   </div>
 
   <button class="tbtn" id="addNodeBtn">+ Нотатка</button>
   <button class="tbtn" id="addCenterBtn">+ Головний вузол</button>
   <button class="tbtn" id="connectBtn">🧵 З'єднати</button>
+
+  <div class="group-sep"></div>
+  <button class="tbtn" id="groupBtn">⧉ Групувати</button>
+  <button class="tbtn" id="ungroupBtn">⧈ Розгрупувати</button>
+
+  <div class="group-sep"></div>
+  <button class="tbtn fmt" id="boldBtn" title="Жирний"><b>B</b></button>
+  <button class="tbtn fmt" id="italicBtn" title="Курсив"><i>I</i></button>
+  <button class="tbtn fmt" id="listBtn" title="Список">≡</button>
 
   <div class="swatches" id="swatches">
     <div class="colorswatch selected" style="background:#e0b04e" data-color="#e0b04e"></div>
@@ -201,10 +228,14 @@
     <div class="colorswatch" style="background:#9bd96f" data-color="#9bd96f"></div>
   </div>
 
+  <input type="text" id="searchInput" class="searchbox" placeholder="Пошук по картках…">
+
   <div class="spacer"></div>
 
   <span class="hint" id="modeHint"></span>
 
+  <button class="tbtn" id="undoBtn" title="Скасувати (Ctrl+Z)">↺</button>
+  <button class="tbtn" id="redoBtn" title="Повторити (Ctrl+Y)">↻</button>
   <button class="tbtn" id="exportBtn">⭳ Зберегти</button>
   <button class="tbtn" id="importBtn">⭱ Завантажити</button>
   <button class="tbtn" id="clearBtn">✕ Очистити</button>
@@ -217,9 +248,13 @@
     <div id="emptyState">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="2.3"/><circle cx="4" cy="5" r="1.6"/><circle cx="20" cy="5" r="1.6"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="19" r="1.6"/><line x1="12" y1="12" x2="4" y2="5"/><line x1="12" y1="12" x2="20" y2="5"/><line x1="12" y1="12" x2="4" y2="19"/><line x1="12" y1="12" x2="20" y2="19"/></svg>
       <h2>Порожня павутина</h2>
-      <p>Натисніть «+ Нотатка», щоб додати картку, вставте туди свій текст, тоді перетягніть картки й з'єднайте їх ниткою «🧵 З'єднати».</p>
+      <p>Натисніть «+ Нотатка» або двічі клацніть по полотну, вставте текст, перетягніть картки й з'єднайте їх ниткою «🧵 З'єднати». Затисніть ЛКМ на порожньому місці, щоб вільно рухатись по дошці. Shift+клік по кількох картках — виділення, «⧉ Групувати» — щоб рухати їх разом.</p>
     </div>
   </div>
+</div>
+
+<div id="minimap" title="Міні-карта — клацніть, щоб перейти">
+  <canvas id="minimapCanvas" width="150" height="100"></canvas>
 </div>
 
 <div id="zoomctrl">
@@ -232,26 +267,41 @@
 
 <script>
 (function(){
+  const SVGNS = 'http://www.w3.org/2000/svg';
   const canvas = document.getElementById('canvas');
   const canvasWrap = document.getElementById('canvasWrap');
   const linesSvg = document.getElementById('lines');
   const emptyState = document.getElementById('emptyState');
   const modeHint = document.getElementById('modeHint');
   const toastEl = document.getElementById('toast');
+  const minimapCanvas = document.getElementById('minimapCanvas');
+  const mmCtx = minimapCanvas.getContext('2d');
 
-  let nodes = {};      // id -> {id,x,y,text,color,center}
-  let edges = [];       // {a,b}
+  let nodes = {};        // id -> {id,x,y,text,html,color,center,group}
+  let edges = [];         // {a,b,label}
   let nextId = 1;
+  let groupCounter = 1;
   let selectedColor = '#e0b04e';
   let connectMode = false;
   let connectSource = null;
   let zoom = 1;
+  let selectedIds = new Set();
+  let lastFocusedTxt = null;
+  let hasUnsavedChanges = false;
+
+  let history = [];
+  let historyIndex = -1;
+  let suppressHistory = false;
 
   function toast(msg){
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastEl._t);
-    toastEl._t = setTimeout(()=>toastEl.classList.remove('show'), 1600);
+    toastEl._t = setTimeout(()=>toastEl.classList.remove('show'), 1800);
+  }
+
+  function escapeHtml(s){
+    return (s||'').replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   }
 
   function updateEmptyState(){
@@ -260,15 +310,97 @@
 
   function makeId(){ return 'n' + (nextId++); }
 
+  // ---------- history (undo/redo) ----------
+  function cloneState(){
+    return JSON.parse(JSON.stringify({ nodes: Object.values(nodes), edges }));
+  }
+  function pushHistory(){
+    if(suppressHistory) return;
+    history = history.slice(0, historyIndex+1);
+    history.push(cloneState());
+    if(history.length > 60) history.shift();
+    historyIndex = history.length - 1;
+    hasUnsavedChanges = true;
+    updateUndoRedoButtons();
+  }
+  function restoreState(state){
+    suppressHistory = true;
+    Object.keys(nodes).forEach(id=>{ const el = document.getElementById(id); if(el) el.remove(); });
+    nodes = {}; edges = [];
+    clearSelection();
+    (state.nodes||[]).forEach(n=>{ nodes[n.id] = n; renderNode(n); });
+    edges = JSON.parse(JSON.stringify(state.edges || []));
+    let maxId = 0;
+    Object.keys(nodes).forEach(id=>{
+      const num = parseInt(id.replace('n',''),10);
+      if(!isNaN(num)) maxId = Math.max(maxId, num);
+    });
+    nextId = maxId + 1;
+    drawLines();
+    updateEmptyState();
+    updateMinimap();
+    suppressHistory = false;
+  }
+  function undo(){
+    if(historyIndex > 0){
+      historyIndex--;
+      restoreState(JSON.parse(JSON.stringify(history[historyIndex])));
+      updateUndoRedoButtons();
+    }
+  }
+  function redo(){
+    if(historyIndex < history.length - 1){
+      historyIndex++;
+      restoreState(JSON.parse(JSON.stringify(history[historyIndex])));
+      updateUndoRedoButtons();
+    }
+  }
+  const undoBtn = document.getElementById('undoBtn');
+  const redoBtn = document.getElementById('redoBtn');
+  function updateUndoRedoButtons(){
+    undoBtn.disabled = historyIndex <= 0;
+    redoBtn.disabled = historyIndex >= history.length - 1;
+  }
+  undoBtn.addEventListener('click', undo);
+  redoBtn.addEventListener('click', redo);
+
+  // ---------- selection ----------
+  function selectNode(id){
+    selectedIds.add(id);
+    const el = document.getElementById(id);
+    if(el) el.classList.add('selected');
+  }
+  function clearSelection(){
+    selectedIds.forEach(id=>{
+      const el = document.getElementById(id);
+      if(el) el.classList.remove('selected');
+    });
+    selectedIds.clear();
+  }
+  function toggleSelect(id, additive){
+    if(!additive) clearSelection();
+    if(selectedIds.has(id)){
+      selectedIds.delete(id);
+      const el = document.getElementById(id);
+      if(el) el.classList.remove('selected');
+    } else {
+      selectNode(id);
+    }
+  }
+
+  // ---------- node CRUD ----------
   function createNode(opts){
     const id = opts.id || makeId();
+    const text = opts.text || '';
     const node = {
       id,
       x: opts.x != null ? opts.x : (1600 + Math.random()*200-100),
       y: opts.y != null ? opts.y : (1100 + Math.random()*200-100),
-      text: opts.text || '',
+      text,
+      html: opts.html != null ? opts.html : escapeHtml(text).replace(/\n/g,'<br>'),
       color: opts.color || selectedColor,
-      center: !!opts.center
+      center: !!opts.center,
+      group: opts.group || null
     };
     nodes[id] = node;
     renderNode(node);
@@ -295,13 +427,17 @@
     el.style.left = node.x + 'px';
     el.style.top = node.y + 'px';
     el.style.borderLeftColor = node.color;
+    el.classList.toggle('center', !!node.center);
+    if(selectedIds.has(node.id)) el.classList.add('selected');
     const txt = el.querySelector('.txt');
-    if(txt.innerText !== node.text) txt.innerText = node.text;
+    if(txt.innerHTML !== (node.html || '')) txt.innerHTML = node.html || '';
   }
 
   function wireNode(el, node){
     const txt = el.querySelector('.txt');
-    txt.addEventListener('input', ()=>{ node.text = txt.innerText; });
+    txt.addEventListener('input', ()=>{ node.text = txt.innerText; node.html = txt.innerHTML; });
+    txt.addEventListener('focus', ()=>{ lastFocusedTxt = txt; });
+    txt.addEventListener('blur', ()=> pushHistory());
     txt.addEventListener('paste', (e)=>{
       e.preventDefault();
       const t = (e.clipboardData || window.clipboardData).getData('text/plain');
@@ -315,15 +451,22 @@
     });
     el.querySelector('[data-act="dup"]').addEventListener('click', (e)=>{
       e.stopPropagation();
-      createNode({x: node.x+30, y: node.y+30, text: node.text, color: node.color});
+      createNode({x: node.x+30, y: node.y+30, text: node.text, html: node.html, color: node.color});
       drawLines();
+      pushHistory();
     });
 
     el.addEventListener('mousedown', (e)=>{
       if(e.target.closest('.nbtn')) return;
-      if(connectMode){
-        handleConnectClick(node.id, el);
+      if(connectMode){ handleConnectClick(node.id, el); return; }
+      if(e.shiftKey || e.ctrlKey || e.metaKey){
+        toggleSelect(node.id, true);
+        e.stopPropagation();
         return;
+      }
+      if(!selectedIds.has(node.id)){
+        clearSelection();
+        selectNode(node.id);
       }
       startDrag(e, el, node);
     });
@@ -338,23 +481,38 @@
 
   function startDrag(e, el, node){
     e.preventDefault();
+    let moveIds;
+    if(node.group){
+      moveIds = Object.values(nodes).filter(n=>n.group===node.group).map(n=>n.id);
+    } else if(selectedIds.has(node.id) && selectedIds.size > 1){
+      moveIds = Array.from(selectedIds);
+    } else {
+      moveIds = [node.id];
+    }
+    const origPositions = {};
+    moveIds.forEach(id=>{ origPositions[id] = {x: nodes[id].x, y: nodes[id].y}; });
+
     el.classList.add('dragging');
     const startX = e.clientX, startY = e.clientY;
-    const origX = node.x, origY = node.y;
 
     function onMove(ev){
       const dx = (ev.clientX - startX) / zoom;
       const dy = (ev.clientY - startY) / zoom;
-      node.x = origX + dx;
-      node.y = origY + dy;
-      el.style.left = node.x + 'px';
-      el.style.top = node.y + 'px';
+      moveIds.forEach(id=>{
+        const n = nodes[id];
+        n.x = origPositions[id].x + dx;
+        n.y = origPositions[id].y + dy;
+        const nel = document.getElementById(id);
+        if(nel){ nel.style.left = n.x + 'px'; nel.style.top = n.y + 'px'; }
+      });
       drawLines();
+      updateMinimap();
     }
     function onUp(){
       el.classList.remove('dragging');
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
+      pushHistory();
     }
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
@@ -365,26 +523,32 @@
     const el = document.getElementById(id);
     if(el) el.remove();
     edges = edges.filter(ed => ed.a !== id && ed.b !== id);
-    if(connectSource === id){ connectSource = null; }
+    if(connectSource === id) connectSource = null;
+    selectedIds.delete(id);
     drawLines();
     updateEmptyState();
+    pushHistory();
   }
 
   function handleConnectClick(id, el){
     if(!connectSource){
       connectSource = id;
       el.classList.add('connect-source');
-      modeHint.textContent = 'Оберіть другу картку, щоб з\'єднати ниткою…';
+      modeHint.textContent = "Оберіть другу картку, щоб з'єднати ниткою…";
     } else if(connectSource === id){
       document.getElementById(connectSource).classList.remove('connect-source');
       connectSource = null;
-      modeHint.textContent = 'Режим з\'єднання: оберіть першу картку';
+      modeHint.textContent = "Режим з'єднання: оберіть першу картку";
     } else {
       const exists = edges.some(ed => (ed.a===connectSource&&ed.b===id) || (ed.a===id&&ed.b===connectSource));
-      if(!exists) edges.push({a: connectSource, b: id});
+      if(!exists){
+        const label = window.prompt("Підпис для зв'язку (необов'язково, Enter щоб пропустити):", "") || '';
+        edges.push({a: connectSource, b: id, label});
+        pushHistory();
+      }
       document.getElementById(connectSource).classList.remove('connect-source');
       connectSource = null;
-      modeHint.textContent = 'Режим з\'єднання: оберіть першу картку';
+      modeHint.textContent = "Режим з'єднання: оберіть першу картку";
       drawLines();
     }
   }
@@ -395,43 +559,190 @@
     return { x: node.x + el.offsetWidth/2, y: node.y + el.offsetHeight/2 };
   }
 
+  // ---------- lines & labels ----------
   function drawLines(){
     linesSvg.innerHTML = '';
-    edges.forEach(ed=>{
+    edges.forEach((ed, idx)=>{
       const a = nodes[ed.a], b = nodes[ed.b];
       if(!a || !b) return;
       const pa = nodeCenter(a), pb = nodeCenter(b);
       const mx = (pa.x+pb.x)/2, my = (pa.y+pb.y)/2 - 30;
-      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
-      path.setAttribute('d', `M ${pa.x} ${pa.y} Q ${mx} ${my} ${pb.x} ${pb.y}`);
-      path.setAttribute('class','thread');
-      linesSvg.appendChild(path);
+      const d = `M ${pa.x} ${pa.y} Q ${mx} ${my} ${pb.x} ${pb.y}`;
+
+      const hit = document.createElementNS(SVGNS,'path');
+      hit.setAttribute('d', d);
+      hit.setAttribute('class','thread-hit');
+
+      const visible = document.createElementNS(SVGNS,'path');
+      visible.setAttribute('d', d);
+      visible.setAttribute('class','thread');
+
+      hit.addEventListener('mouseenter', ()=> visible.classList.add('hovered'));
+      hit.addEventListener('mouseleave', ()=> visible.classList.remove('hovered'));
+      hit.addEventListener('click', ()=>{
+        edges.splice(idx, 1);
+        drawLines();
+        pushHistory();
+      });
+
+      linesSvg.appendChild(hit);
+      linesSvg.appendChild(visible);
+
+      if(ed.label){
+        const estW = Math.max(26, ed.label.length*6.2+14);
+        const rect = document.createElementNS(SVGNS,'rect');
+        rect.setAttribute('x', mx-estW/2);
+        rect.setAttribute('y', my-16);
+        rect.setAttribute('width', estW);
+        rect.setAttribute('height', 18);
+        rect.setAttribute('rx', 9);
+        rect.setAttribute('class','thread-label-bg');
+        rect.style.pointerEvents = 'auto';
+        rect.style.cursor = 'pointer';
+        const text = document.createElementNS(SVGNS,'text');
+        text.setAttribute('x', mx);
+        text.setAttribute('y', my-3);
+        text.setAttribute('text-anchor','middle');
+        text.setAttribute('class','thread-label');
+        text.textContent = ed.label;
+        const editLabel = (e)=>{
+          e.stopPropagation();
+          const nl = window.prompt("Підпис для зв'язку:", ed.label || '');
+          if(nl !== null){ ed.label = nl; drawLines(); pushHistory(); }
+        };
+        rect.addEventListener('click', editLabel);
+        linesSvg.appendChild(rect);
+        linesSvg.appendChild(text);
+      }
+    });
+    drawGroups();
+    updateMinimap();
+  }
+
+  // ---------- groups ----------
+  function drawGroups(){
+    canvas.querySelectorAll('.group-box').forEach(e=>e.remove());
+    const groups = {};
+    Object.values(nodes).forEach(n=>{
+      if(!n.group) return;
+      (groups[n.group] = groups[n.group] || []).push(n);
+    });
+    Object.values(groups).forEach(list=>{
+      if(!list.length) return;
+      let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+      list.forEach(n=>{
+        const el = document.getElementById(n.id);
+        const w = el ? el.offsetWidth : 160, h = el ? el.offsetHeight : 70;
+        minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+        maxX = Math.max(maxX, n.x+w); maxY = Math.max(maxY, n.y+h);
+      });
+      const pad = 18, topPad = 26;
+      const box = document.createElement('div');
+      box.className = 'group-box';
+      box.style.left = (minX-pad) + 'px';
+      box.style.top = (minY-pad-topPad) + 'px';
+      box.style.width = (maxX-minX+pad*2) + 'px';
+      box.style.height = (maxY-minY+pad*2+topPad) + 'px';
+      box.style.borderColor = list[0].color;
+      box.innerHTML = `<span class="group-label" style="color:${list[0].color}">Група</span>`;
+      canvas.insertBefore(box, canvas.firstChild);
     });
   }
 
-  // Toolbar wiring
+  document.getElementById('groupBtn').addEventListener('click', ()=>{
+    if(selectedIds.size < 2){ toast('Виділіть 2+ картки (Shift+клік), щоб згрупувати'); return; }
+    const gid = 'g' + (groupCounter++);
+    selectedIds.forEach(id=>{ if(nodes[id]) nodes[id].group = gid; });
+    drawLines();
+    pushHistory();
+    toast('Картки згруповано');
+  });
+  document.getElementById('ungroupBtn').addEventListener('click', ()=>{
+    if(!selectedIds.size){ toast('Виділіть картки, щоб розгрупувати'); return; }
+    selectedIds.forEach(id=>{ if(nodes[id]) nodes[id].group = null; });
+    drawLines();
+    pushHistory();
+    toast('Групу знято');
+  });
+
+  // ---------- formatting ----------
+  document.getElementById('boldBtn').addEventListener('mousedown', (e)=>{
+    e.preventDefault();
+    if(lastFocusedTxt){ lastFocusedTxt.focus(); document.execCommand('bold'); }
+  });
+  document.getElementById('italicBtn').addEventListener('mousedown', (e)=>{
+    e.preventDefault();
+    if(lastFocusedTxt){ lastFocusedTxt.focus(); document.execCommand('italic'); }
+  });
+  document.getElementById('listBtn').addEventListener('mousedown', (e)=>{
+    e.preventDefault();
+    if(lastFocusedTxt){ lastFocusedTxt.focus(); document.execCommand('insertUnorderedList'); }
+  });
+
+  // ---------- search ----------
+  document.getElementById('searchInput').addEventListener('input', (e)=>{
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('.node.search-hit').forEach(el=>el.classList.remove('search-hit'));
+    if(!q) return;
+    const matches = Object.values(nodes).filter(n => (n.text||'').toLowerCase().includes(q));
+    matches.forEach(n=>{
+      const el = document.getElementById(n.id);
+      if(el) el.classList.add('search-hit');
+    });
+    if(matches.length){
+      const first = matches[0];
+      const el = document.getElementById(first.id);
+      const wrapRect = canvasWrap.getBoundingClientRect();
+      if(el){
+        canvasWrap.scrollLeft = (first.x*zoom) - wrapRect.width/2 + (el.offsetWidth*zoom)/2;
+        canvasWrap.scrollTop = (first.y*zoom) - wrapRect.height/2 + (el.offsetHeight*zoom)/2;
+      }
+    }
+  });
+
+  // ---------- minimap ----------
+  function updateMinimap(){
+    const W = minimapCanvas.width, H = minimapCanvas.height;
+    mmCtx.clearRect(0,0,W,H);
+    const sx = W/3600, sy = H/2400;
+    Object.values(nodes).forEach(n=>{
+      mmCtx.fillStyle = n.color;
+      mmCtx.fillRect(n.x*sx, n.y*sy, 4, 3);
+    });
+    const vx = (canvasWrap.scrollLeft/zoom)*sx;
+    const vy = (canvasWrap.scrollTop/zoom)*sy;
+    const vw = (canvasWrap.clientWidth/zoom)*sx;
+    const vh = (canvasWrap.clientHeight/zoom)*sy;
+    mmCtx.strokeStyle = '#5ec8c0';
+    mmCtx.lineWidth = 1.2;
+    mmCtx.strokeRect(vx, vy, vw, vh);
+  }
+  minimapCanvas.addEventListener('click', (e)=>{
+    const rect = minimapCanvas.getBoundingClientRect();
+    const mx = e.clientX-rect.left, my = e.clientY-rect.top;
+    const fx = mx/minimapCanvas.width, fy = my/minimapCanvas.height;
+    canvasWrap.scrollLeft = fx*3600*zoom - canvasWrap.clientWidth/2;
+    canvasWrap.scrollTop = fy*2400*zoom - canvasWrap.clientHeight/2;
+    updateMinimap();
+  });
+
+  // ---------- toolbar: add / connect / colors ----------
   document.getElementById('addNodeBtn').addEventListener('click', ()=>{
     const wrapRect = canvasWrap.getBoundingClientRect();
-    const scrollX = canvasWrap.scrollLeft, scrollY = canvasWrap.scrollTop;
-    const x = (scrollX + wrapRect.width/2 - 100)/zoom + (Math.random()*80-40);
-    const y = (scrollY + wrapRect.height/2 - 30)/zoom + (Math.random()*80-40);
+    const x = (canvasWrap.scrollLeft + wrapRect.width/2 - 100)/zoom + (Math.random()*80-40);
+    const y = (canvasWrap.scrollTop + wrapRect.height/2 - 30)/zoom + (Math.random()*80-40);
     const n = createNode({x, y});
-    setTimeout(()=>{
-      const el = document.getElementById(n.id);
-      el.querySelector('.txt').focus();
-    }, 30);
+    pushHistory();
+    setTimeout(()=>{ const el=document.getElementById(n.id); if(el) el.querySelector('.txt').focus(); }, 30);
   });
 
   document.getElementById('addCenterBtn').addEventListener('click', ()=>{
     const wrapRect = canvasWrap.getBoundingClientRect();
-    const scrollX = canvasWrap.scrollLeft, scrollY = canvasWrap.scrollTop;
-    const x = (scrollX + wrapRect.width/2 - 90)/zoom;
-    const y = (scrollY + wrapRect.height/2 - 20)/zoom;
+    const x = (canvasWrap.scrollLeft + wrapRect.width/2 - 90)/zoom;
+    const y = (canvasWrap.scrollTop + wrapRect.height/2 - 20)/zoom;
     const n = createNode({x, y, center:true, color:'#e0b04e'});
-    setTimeout(()=>{
-      const el = document.getElementById(n.id);
-      el.querySelector('.txt').focus();
-    }, 30);
+    pushHistory();
+    setTimeout(()=>{ const el=document.getElementById(n.id); if(el) el.querySelector('.txt').focus(); }, 30);
   });
 
   const connectBtn = document.getElementById('connectBtn');
@@ -439,7 +750,7 @@
     connectMode = !connectMode;
     connectBtn.classList.toggle('active', connectMode);
     if(connectMode){
-      modeHint.textContent = 'Режим з\'єднання: оберіть першу картку';
+      modeHint.textContent = "Режим з'єднання: оберіть першу картку";
     } else {
       modeHint.textContent = '';
       if(connectSource){
@@ -461,13 +772,8 @@
   document.getElementById('clearBtn').addEventListener('click', ()=>{
     if(!Object.keys(nodes).length) return;
     if(confirm('Очистити всю павутину? Це не можна скасувати.')){
-      Object.keys(nodes).forEach(id=>{
-        const el = document.getElementById(id);
-        if(el) el.remove();
-      });
-      nodes = {}; edges = [];
-      drawLines();
-      updateEmptyState();
+      restoreState({nodes:[], edges:[]});
+      pushHistory();
     }
   });
 
@@ -476,10 +782,11 @@
     const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'pavutyna.json';
+    a.href = url; a.download = 'zasada-pavutyna.json';
     a.click();
     URL.revokeObjectURL(url);
-    toast('Збережено як pavutyna.json');
+    hasUnsavedChanges = false;
+    toast('Збережено як zasada-pavutyna.json');
   });
 
   const fileInput = document.getElementById('fileInput');
@@ -491,22 +798,9 @@
     reader.onload = (ev)=>{
       try{
         const data = JSON.parse(ev.target.result);
-        Object.keys(nodes).forEach(id=>{
-          const el = document.getElementById(id);
-          if(el) el.remove();
-        });
-        nodes = {}; edges = [];
-        let maxId = 0;
-        (data.nodes||[]).forEach(n=>{
-          nodes[n.id] = n;
-          renderNode(n);
-          const num = parseInt((n.id||'').replace('n',''),10);
-          if(!isNaN(num)) maxId = Math.max(maxId, num);
-        });
-        nextId = maxId + 1;
-        edges = data.edges || [];
-        drawLines();
-        updateEmptyState();
+        restoreState({ nodes: data.nodes || [], edges: data.edges || [] });
+        history = [cloneState()]; historyIndex = 0; updateUndoRedoButtons();
+        hasUnsavedChanges = false;
         toast('Завантажено');
       }catch(err){
         toast('Помилка: невірний файл');
@@ -516,27 +810,119 @@
     reader.readAsText(file);
   });
 
-  // zoom
+  // ---------- zoom ----------
   const zoomLabel = document.getElementById('zoomlabel');
   function applyZoom(){
     canvas.style.transform = `scale(${zoom})`;
     canvas.style.transformOrigin = '0 0';
     zoomLabel.textContent = Math.round(zoom*100) + '%';
+    updateMinimap();
   }
   document.getElementById('zoomIn').addEventListener('click', ()=>{ zoom = Math.min(2, zoom+0.1); applyZoom(); });
   document.getElementById('zoomOut').addEventListener('click', ()=>{ zoom = Math.max(0.4, zoom-0.1); applyZoom(); });
 
-  // keep lines synced on scroll/resize
-  window.addEventListener('resize', drawLines);
-  canvasWrap.addEventListener('scroll', ()=>{});
+  window.addEventListener('resize', ()=>{ drawLines(); });
 
-  // start view scrolled to a reasonable center
+  // ---------- panning ----------
+  let isPanning = false;
+  let panStartX = 0, panStartY = 0, panScrollX = 0, panScrollY = 0;
+
+  canvasWrap.addEventListener('mousedown', (e)=>{
+    if(e.button !== 0) return;
+    if(connectMode) return;
+    const onNode = e.target.closest('.node');
+    const onLine = e.target.closest('#lines');
+    const onEmptyStateEl = e.target.closest('#emptyState');
+    if(onNode || onLine || onEmptyStateEl) return;
+
+    if(!e.shiftKey) clearSelection();
+
+    isPanning = true;
+    panStartX = e.clientX; panStartY = e.clientY;
+    panScrollX = canvasWrap.scrollLeft; panScrollY = canvasWrap.scrollTop;
+    canvasWrap.classList.add('panning');
+  });
+
+  window.addEventListener('mousemove', (e)=>{
+    if(!isPanning) return;
+    const dx = e.clientX - panStartX;
+    const dy = e.clientY - panStartY;
+    canvasWrap.scrollLeft = panScrollX - dx;
+    canvasWrap.scrollTop = panScrollY - dy;
+    updateMinimap();
+  });
+
+  window.addEventListener('mouseup', ()=>{
+    if(isPanning){ isPanning = false; canvasWrap.classList.remove('panning'); }
+  });
+
+  canvasWrap.addEventListener('dblclick', (e)=>{
+    if(connectMode) return;
+    const onNode = e.target.closest('.node');
+    const onLine = e.target.closest('#lines');
+    if(onNode || onLine) return;
+
+    const wrapRect = canvasWrap.getBoundingClientRect();
+    const x = (canvasWrap.scrollLeft + (e.clientX - wrapRect.left))/zoom - 90;
+    const y = (canvasWrap.scrollTop + (e.clientY - wrapRect.top))/zoom - 20;
+    const n = createNode({x, y});
+    pushHistory();
+    setTimeout(()=>{ const el=document.getElementById(n.id); if(el) el.querySelector('.txt').focus(); }, 30);
+  });
+
+  // ---------- keyboard shortcuts ----------
+  document.addEventListener('keydown', (e)=>{
+    const active = document.activeElement;
+    const isEditing = active && active.classList && active.classList.contains('txt');
+
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z'){
+      e.preventDefault();
+      if(e.shiftKey) redo(); else undo();
+      return;
+    }
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='y'){
+      e.preventDefault(); redo(); return;
+    }
+    if(isEditing) return;
+
+    if(e.key==='Delete' || e.key==='Backspace'){
+      if(selectedIds.size){
+        e.preventDefault();
+        Array.from(selectedIds).forEach(id=>deleteNode(id));
+        clearSelection();
+      }
+    } else if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='d'){
+      e.preventDefault();
+      const ids = Array.from(selectedIds);
+      ids.forEach(id=>{
+        const n = nodes[id];
+        if(n) createNode({x:n.x+30, y:n.y+30, text:n.text, html:n.html, color:n.color});
+      });
+      if(ids.length){ drawLines(); pushHistory(); }
+    } else if(e.key==='Escape'){
+      if(connectMode) connectBtn.click();
+      clearSelection();
+    }
+  });
+
+  // ---------- unsaved-changes reminder ----------
+  window.addEventListener('beforeunload', (e)=>{
+    if(hasUnsavedChanges){ e.preventDefault(); e.returnValue = ''; }
+  });
+  setInterval(()=>{
+    if(hasUnsavedChanges) toast('Не забудьте зберегти прогрес (⭳ Зберегти)');
+  }, 180000);
+
   window.addEventListener('load', ()=>{
     canvasWrap.scrollLeft = 1200;
     canvasWrap.scrollTop = 800;
+    updateMinimap();
   });
 
   updateEmptyState();
+  history = [cloneState()];
+  historyIndex = 0;
+  updateUndoRedoButtons();
 })();
 </script>
 </body>
